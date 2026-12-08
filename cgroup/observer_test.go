@@ -51,3 +51,23 @@ func TestObserverLiveness(t *testing.T) {
 		t.Fatalf("expected len(inodeToPath) [%d] to be equal len(pathToInode) [%d]", len(observer.inodeToPath), len(observer.pathToInode))
 	}
 }
+
+func TestObserverSync(t *testing.T) {
+	observer := newObserver(map[int]string{1: "potato", 2: "tomato"})
+
+	observer.sync(map[int]string{1: "potato", 3: "carrot"})
+
+	value := observer.lookup(2)
+	if value != "tomato" {
+		t.Fatalf("expected tomato until garbage collected, got %q", value)
+	}
+
+	observer.gc(true)
+
+	for inode, expected := range map[int]string{1: "potato", 2: "", 3: "carrot"} {
+		value := observer.lookup(inode)
+		if value != expected {
+			t.Fatalf("expected %q for %d, got %q", expected, inode, value)
+		}
+	}
+}

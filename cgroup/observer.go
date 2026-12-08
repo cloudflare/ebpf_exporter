@@ -93,6 +93,25 @@ func (o *observer) add(inode int, path string) {
 	}
 }
 
+// sync adds mappings from a snapshot of all present cgroups and marks the ones
+// missing from it as dead, so that they are garbage collected once unused
+func (o *observer) sync(present map[int]string) {
+	for inode, path := range present {
+		o.add(inode, path)
+	}
+
+	o.lock.Lock()
+	defer o.lock.Unlock()
+
+	now := time.Now()
+
+	for inode, r := range o.inodeToPath {
+		if _, ok := present[inode]; !ok && r.dead.IsZero() {
+			r.dead = now
+		}
+	}
+}
+
 func (o *observer) remove(path string) {
 	o.lock.Lock()
 	defer o.lock.Unlock()
