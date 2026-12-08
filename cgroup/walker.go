@@ -4,13 +4,14 @@ import (
 	"errors"
 	"io/fs"
 	"log"
-	"maps"
 	"path/filepath"
+	"time"
 )
 
 type walkerMonitor struct {
-	path    string
-	mapping map[int]string
+	path     string
+	observer *observer
+	missing  map[int]time.Time
 }
 
 func newWalkerMonitor(path string) (*walkerMonitor, error) {
@@ -19,29 +20,42 @@ func newWalkerMonitor(path string) (*walkerMonitor, error) {
 		return nil, err
 	}
 
-	return &walkerMonitor{path: path, mapping: mapping}, nil
+	return &walkerMonitor{path: path, observer: newObserver(mapping), missing: map[int]time.Time{}}, nil
 }
 
 func (m *walkerMonitor) Resolve(id int) string {
 	// Try to resolve in cache first
-	if existing, ok := m.mapping[id]; ok {
-		return existing
+	if path := m.observer.lookup(id); path != "" {
+		return path
+	}
+
+	if failed, ok := m.missing[id]; ok && time.Since(failed) < gcTTL {
+		return ""
 	}
 
 	// Refresh mapping to see if we a new cgroup appeared since last time
 	if mapping, err := walk(m.path); err != nil {
 		log.Printf("Error refreshing mapping: %v", err)
 	} else {
-		maps.Copy(m.mapping, mapping)
+		m.observer.sync(mapping)
+		m.forgetExpiredMissing()
 	}
 
 	// If no new cgroup appeared, cache negative resolution to prevent constant refreshes
-	if _, ok := m.mapping[id]; !ok {
-		m.mapping[id] = ""
+	path := m.observer.lookup(id)
+	if path == "" {
+		m.missing[id] = time.Now()
 	}
 
-	// Return whatever we have now (either newly resolved or cached negative value)
-	return m.mapping[id]
+	return path
+}
+
+func (m *walkerMonitor) forgetExpiredMissing() {
+	for id, failed := range m.missing {
+		if time.Since(failed) >= gcTTL {
+			delete(m.missing, id)
+		}
+	}
 }
 
 func (m *walkerMonitor) SubscribeCgroupChange(_ chan<- ChangeNotification) error {
