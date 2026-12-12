@@ -21,6 +21,13 @@ type Decoder interface {
 	Decode(in []byte, conf config.Decoder) ([]byte, error)
 }
 
+// skipKey identifies bytes rejected for a metric. Another metric with different
+// decoders may keep the same bytes.
+type skipKey struct {
+	metric string
+	value  string
+}
+
 // Set is a set of Decoders that may be applied to produce a label
 type Set struct {
 	mu        sync.Mutex
@@ -28,7 +35,7 @@ type Set struct {
 	cache     map[string]map[string][]string
 	lruCache  map[string]*lru.Cache[string, []string]
 	cacheSize int
-	skipCache *lru.Cache[string, struct{}]
+	skipCache *lru.Cache[skipKey, struct{}]
 }
 
 // NewSet creates a Set with all known decoders
@@ -65,7 +72,7 @@ func NewSet(cacheSize, skipCacheSize int, monitor *cgroup.Monitor) (*Set, error)
 	}
 
 	if skipCacheSize > 0 {
-		skipCache, err := lru.New[string, struct{}](skipCacheSize)
+		skipCache, err := lru.New[skipKey, struct{}](skipCacheSize)
 		if err != nil {
 			return nil, err
 		}
@@ -86,9 +93,6 @@ func (s *Set) decode(in []byte, label config.Label) ([]byte, error) {
 		decoded, err := s.decoders[decoder.Name].Decode(result, decoder)
 		if err != nil {
 			if errors.Is(err, ErrSkipLabelSet) {
-				if s.skipCache != nil {
-					s.skipCache.Add(string(in), struct{}{})
-				}
 				return decoded, err
 			}
 
@@ -117,12 +121,12 @@ func (s *Set) DecodeLabelsForMetrics(in []byte, name string, labels []config.Lab
 	// Also check the skip cache if the input would have return ErrSkipLabelSet
 	// and return the error early.
 	if s.skipCache != nil {
-		if _, ok := s.skipCache.Get(string(in)); ok {
+		if _, ok := s.skipCache.Get(skipKey{name, string(in)}); ok {
 			return nil, ErrSkipLabelSet
 		}
 	}
 
-	values, err := s.decodeLabels(in, labels)
+	values, err := s.decodeLabels(in, name, labels)
 	if err != nil {
 		return nil, err
 	}
@@ -183,11 +187,11 @@ func (s *Set) DecodeLabelsForTracing(in []byte, labels []config.Label) ([]string
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	return s.decodeLabels(in, labels)
+	return s.decodeLabels(in, "", labels)
 }
 
 // decodeLabels is the inner function of DecodeLabels without any caching
-func (s *Set) decodeLabels(in []byte, labels []config.Label) ([]string, error) {
+func (s *Set) decodeLabels(in []byte, metric string, labels []config.Label) ([]string, error) {
 	values := make([]string, len(labels))
 
 	off := uint(0)
@@ -213,8 +217,15 @@ func (s *Set) decodeLabels(in []byte, labels []config.Label) ([]string, error) {
 
 		size := label.Size
 
-		decoded, err := s.decode(in[off:off+size], label)
+		raw := in[off : off+size]
+
+		decoded, err := s.decode(raw, label)
 		if err != nil {
+			// Only metrics use the skip cache, tracing passes no metric name.
+			if metric != "" && s.skipCache != nil && errors.Is(err, ErrSkipLabelSet) {
+				s.skipCache.Add(skipKey{metric, string(raw)}, struct{}{})
+			}
+
 			return nil, err
 		}
 
