@@ -267,7 +267,7 @@ func TestDecodeSkipLabels(t *testing.T) {
 			}
 
 			if errors.Is(err, ErrSkipLabelSet) {
-				if !s.skipCache.Contains(c.skipCacheIn) {
+				if !s.skipCache.Contains(skipKey{fmt.Sprintf("test:%d", i), c.skipCacheIn}) {
 					t.Errorf("Expected skipCache to have input %#v", c.skipCacheIn)
 				}
 			}
@@ -288,6 +288,49 @@ func TestDecodeSkipLabels(t *testing.T) {
 				t.Errorf("Output label %d for input %#v is wrong: expected %s, but received %s", i, c.in, c.out[i], out[i])
 			}
 		}
+	}
+}
+
+func TestDecoderSetSkipCacheIsPerMetric(t *testing.T) {
+	in := zeroPaddedString("bananas", 32)
+
+	labels := func(expr string) []config.Label {
+		return []config.Label{
+			{
+				Name: "fruit",
+				Size: 32,
+				Decoders: []config.Decoder{
+					{Name: "string"},
+					{Name: "regexp", Regexps: []string{expr}},
+				},
+			},
+		}
+	}
+
+	s, err := NewSet(0, 100, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = s.DecodeLabelsForMetrics(in, "tomatoes", labels("^tomato$"))
+	if !errors.Is(err, ErrSkipLabelSet) {
+		t.Fatalf("Expected ErrSkipLabelSet, got %v", err)
+	}
+
+	out, err := s.DecodeLabelsForMetrics(in, "bananas", labels("^bananas$"))
+	if err != nil {
+		t.Fatalf("Value skipped by one metric was not decoded for another: %v", err)
+	}
+
+	if len(out) != 1 || out[0] != "bananas" {
+		t.Errorf("Expected [bananas], got %v", out)
+	}
+
+	// The metric that rejected the value still finds its own entry: a regexp
+	// that would accept the value shows that the decoders do not run again.
+	_, err = s.DecodeLabelsForMetrics(in, "tomatoes", labels("^bananas$"))
+	if !errors.Is(err, ErrSkipLabelSet) {
+		t.Errorf("Expected a skip cache hit, got %v", err)
 	}
 }
 
@@ -465,7 +508,7 @@ func BenchmarkCache(b *testing.B) {
 
 	b.Run("direct", func(b *testing.B) {
 		for range b.N {
-			_, err := s.decodeLabels(in, labels)
+			_, err := s.decodeLabels(in, "", labels)
 			if err != nil {
 				b.Fatal(err)
 			}
