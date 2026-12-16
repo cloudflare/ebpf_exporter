@@ -65,7 +65,11 @@ func (o *observer) gc(force bool) {
 	for _, inode := range remove {
 		path := o.inodeToPath[inode].path
 		delete(o.inodeToPath, inode)
-		delete(o.pathToInode, path)
+
+		// A newer cgroup may have taken over the same path since
+		if o.pathToInode[path] == inode {
+			delete(o.pathToInode, path)
+		}
 	}
 }
 
