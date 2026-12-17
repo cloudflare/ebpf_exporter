@@ -5,12 +5,14 @@ import (
 	"io/fs"
 	"log"
 	"path/filepath"
+	"sync"
 	"time"
 )
 
 type walkerMonitor struct {
 	path     string
 	observer *observer
+	lock     sync.Mutex
 	missing  map[int]time.Time
 }
 
@@ -29,7 +31,13 @@ func (m *walkerMonitor) Resolve(id int) string {
 		return path
 	}
 
-	if failed, ok := m.missing[id]; ok && time.Since(failed) < gcTTL {
+	m.lock.Lock()
+	defer m.lock.Unlock()
+
+	// IDs can remain in BPF maps after their cgroups disappear.
+	now := time.Now()
+	if lastUsed, ok := m.missing[id]; ok && now.Sub(lastUsed) < gcTTL {
+		m.missing[id] = now
 		return ""
 	}
 
@@ -51,8 +59,9 @@ func (m *walkerMonitor) Resolve(id int) string {
 }
 
 func (m *walkerMonitor) forgetExpiredMissing() {
-	for id, failed := range m.missing {
-		if time.Since(failed) >= gcTTL {
+	now := time.Now()
+	for id, lastUsed := range m.missing {
+		if now.Sub(lastUsed) >= gcTTL {
 			delete(m.missing, id)
 		}
 	}

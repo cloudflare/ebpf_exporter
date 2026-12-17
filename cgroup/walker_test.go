@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"testing"
+	"time"
 )
 
 func TestWalkerMonitorForgetsRemoved(t *testing.T) {
@@ -64,7 +65,9 @@ func TestWalkerMonitorCachesMissing(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	missingName := m.Resolve(88888888888)
+	const missingID = 88888888888
+
+	missingName := m.Resolve(missingID)
 	if missingName != "" {
 		t.Fatalf("Expected empty string for a missing inode, got %q", missingName)
 	}
@@ -79,12 +82,24 @@ func TestWalkerMonitorCachesMissing(t *testing.T) {
 		t.Fatalf("Error resolving %q: %v", addedPath, err)
 	}
 
-	missingName = m.Resolve(88888888888)
+	lastUsed := time.Now().Add(-gcTTL / 2)
+	m.missing[missingID] = lastUsed
+	missingName = m.Resolve(missingID)
 	if missingName != "" {
 		t.Fatalf("Expected empty string for a missing inode, got %q", missingName)
 	}
 
 	if _, ok := m.observer.inodeToPath[addedID]; ok {
 		t.Fatalf("Expected no walk for a recently missing inode, but %q was picked up", addedPath)
+	}
+
+	if !m.missing[missingID].After(lastUsed) {
+		t.Fatal("Expected a negative cache hit to refresh the last use time")
+	}
+
+	m.missing[missingID] = time.Now().Add(-gcTTL)
+	m.Resolve(missingID)
+	if m.observer.lookup(addedID) != addedPath {
+		t.Fatalf("Expected a walk after inactivity to pick up %q", addedPath)
 	}
 }
