@@ -77,6 +77,11 @@ func (o *observer) add(inode int, path string) {
 	o.lock.Lock()
 	defer o.lock.Unlock()
 
+	o.addLocked(inode, path)
+}
+
+// addLocked is add for callers that already hold the lock
+func (o *observer) addLocked(inode int, path string) {
 	r := &resolved{
 		dead: time.Time{},
 		path: path,
@@ -93,6 +98,25 @@ func (o *observer) add(inode int, path string) {
 		ch <- ChangeNotification{
 			ID:   inode,
 			Path: path,
+		}
+	}
+}
+
+// sync adds mappings from a snapshot of all present cgroups and marks the ones
+// missing from it as dead, so that they are garbage collected once unused
+func (o *observer) sync(present map[int]string) {
+	o.lock.Lock()
+	defer o.lock.Unlock()
+
+	for inode, path := range present {
+		o.addLocked(inode, path)
+	}
+
+	now := time.Now()
+
+	for inode, r := range o.inodeToPath {
+		if _, ok := present[inode]; !ok && r.dead.IsZero() {
+			r.dead = now
 		}
 	}
 }
