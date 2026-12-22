@@ -223,7 +223,7 @@ func (s *Set) decodeLabels(in []byte, metric string, labels []config.Label) ([]s
 		if err != nil {
 			// Only metrics use the skip cache, tracing passes no metric name.
 			if metric != "" && s.skipCache != nil && errors.Is(err, ErrSkipLabelSet) {
-				s.skipCache.Add(skipKey{metric, string(raw)}, struct{}{})
+				s.skipCache.Add(skipKey{metric, string(in)}, struct{}{})
 			}
 
 			return nil, err

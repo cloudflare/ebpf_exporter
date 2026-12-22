@@ -222,7 +222,7 @@ func TestDecodeSkipLabels(t *testing.T) {
 		},
 		{
 			in:          append([]byte{0x8, 0x0, 0x0, 0x0}, zeroPaddedString("bananas", 32)...),
-			skipCacheIn: string(zeroPaddedString("bananas", 32)),
+			skipCacheIn: string(append([]byte{0x8, 0x0, 0x0, 0x0}, zeroPaddedString("bananas", 32)...)),
 			labels: []config.Label{
 				{
 					Name: "number",
@@ -329,6 +329,45 @@ func TestDecoderSetSkipCacheIsPerMetric(t *testing.T) {
 	// The metric that rejected the value still finds its own entry: a regexp
 	// that would accept the value shows that the decoders do not run again.
 	_, err = s.DecodeLabelsForMetrics(in, "tomatoes", labels("^bananas$"))
+	if !errors.Is(err, ErrSkipLabelSet) {
+		t.Errorf("Expected a skip cache hit, got %v", err)
+	}
+}
+
+func TestDecoderSetSkipCacheMultipleLabels(t *testing.T) {
+	in := append([]byte{0x8, 0x0, 0x0, 0x0}, zeroPaddedString("bananas", 32)...)
+
+	labels := func(expr string) []config.Label {
+		return []config.Label{
+			{
+				Name:     "number",
+				Size:     4,
+				Decoders: []config.Decoder{{Name: "uint"}},
+			},
+			{
+				Name: "fruit",
+				Size: 32,
+				Decoders: []config.Decoder{
+					{Name: "string"},
+					{Name: "regexp", Regexps: []string{expr}},
+				},
+			},
+		}
+	}
+
+	s, err := NewSet(0, 100, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = s.DecodeLabelsForMetrics(in, "fruits", labels("^tomato$"))
+	if !errors.Is(err, ErrSkipLabelSet) {
+		t.Fatalf("Expected ErrSkipLabelSet, got %v", err)
+	}
+
+	// A regexp that would accept the value shows that the decoders do not run
+	// again for a key that was already skipped.
+	_, err = s.DecodeLabelsForMetrics(in, "fruits", labels("^bananas$"))
 	if !errors.Is(err, ErrSkipLabelSet) {
 		t.Errorf("Expected a skip cache hit, got %v", err)
 	}
