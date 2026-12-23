@@ -35,32 +35,7 @@ func newPerfEventArraySink(decoders *decoder.Set, module *libbpfgo.Module, count
 		log.Fatalf("Can't init PerfBuf: %s", err)
 	}
 
-	go func(sink *perfEventArraySink, receiveCh <-chan []byte) {
-		for rawBytes := range receiveCh {
-			// https://github.com/cilium/ebpf/pull/94#discussion_r425823371
-			// https://lore.kernel.org/patchwork/patch/1244339/
-			var validDataSize uint
-			for _, labelConfig := range sink.counterConfig.Labels {
-				validDataSize += labelConfig.Size + labelConfig.Padding
-			}
-
-			if validDataSize > uint(len(rawBytes)) {
-				validDataSize = uint(len(rawBytes))
-			}
-
-			labelValues, err := decoders.DecodeLabelsForMetrics(rawBytes[:validDataSize], counterConfig.Name, sink.counterConfig.Labels)
-			if err != nil {
-				if errors.Is(err, decoder.ErrSkipLabelSet) {
-					continue
-				}
-
-				errorCounter.Inc()
-				log.Printf("Failed to decode labels: %s", err)
-			}
-
-			sink.counterVec.WithLabelValues(labelValues...).Inc()
-		}
-	}(sink, receiveCh)
+	go sink.receive(decoders, receiveCh, errorCounter)
 
 	go func(sink *perfEventArraySink, lostCh <-chan uint64) {
 		for droppedEvents := range lostCh {
@@ -85,6 +60,35 @@ func newPerfEventArraySink(decoders *decoder.Set, module *libbpfgo.Module, count
 	perfEventBuf.Poll(300)
 
 	return sink
+}
+
+func (s *perfEventArraySink) receive(decoders *decoder.Set, receiveCh <-chan []byte, errorCounter prometheus.Counter) {
+	for rawBytes := range receiveCh {
+		// https://github.com/cilium/ebpf/pull/94#discussion_r425823371
+		// https://lore.kernel.org/patchwork/patch/1244339/
+		var validDataSize uint
+		for _, labelConfig := range s.counterConfig.Labels {
+			validDataSize += labelConfig.Size + labelConfig.Padding
+		}
+
+		if validDataSize > uint(len(rawBytes)) {
+			validDataSize = uint(len(rawBytes))
+		}
+
+		labelValues, err := decoders.DecodeLabelsForMetrics(rawBytes[:validDataSize], s.counterConfig.Name, s.counterConfig.Labels)
+		if err != nil {
+			if errors.Is(err, decoder.ErrSkipLabelSet) {
+				continue
+			}
+
+			errorCounter.Inc()
+			log.Printf("Failed to decode labels: %s", err)
+
+			continue
+		}
+
+		s.counterVec.WithLabelValues(labelValues...).Inc()
+	}
 }
 
 func (s *perfEventArraySink) Collect(ch chan<- prometheus.Metric) {
