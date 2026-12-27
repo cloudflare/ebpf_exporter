@@ -32,6 +32,7 @@ type Counter struct {
 	PerfEventArray bool          `yaml:"perf_event_array"`
 	FlushInterval  time.Duration `yaml:"flush_interval"`
 	Labels         []Label       `yaml:"labels"`
+	Values         []Value       `yaml:"values"`
 }
 
 // Histogram is a metric defining prometheus histogram
@@ -99,6 +100,12 @@ type Decoder struct {
 	// CollapseUnknown makes the cgroup decoder emit a single "unknown_cgroup"
 	// label value for all cgroups it cannot resolve, instead of one per id
 	CollapseUnknown bool `yaml:"collapse_unknown"`
+}
+
+// Value describes a metric in when it's split across multiple u64
+type Value struct {
+	Name string `yaml:"name"`
+	Help string `yaml:"help"`
 }
 
 // HistogramBucketType is an enum to define how to interpret histogram
