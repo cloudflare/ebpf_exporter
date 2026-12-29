@@ -83,7 +83,7 @@ int BPF_PROG(softirq_entry, unsigned int vec_nr)
 
     read_array_ptr(&softirq_raise_timestamp, &vec_nr, raise_ts_ptr);
 
-    // Interrupt was re-rased after ts was obtained, resulting in negative duration
+    // Interrupt was re-raised after ts was obtained, resulting in negative duration
     if (*raise_ts_ptr > ts) {
         return 0;
     }

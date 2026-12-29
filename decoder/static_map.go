@@ -6,7 +6,7 @@ import (
 	"github.com/cloudflare/ebpf_exporter/v2/config"
 )
 
-// StaticMap is a decoded that maps values according to a static map
+// StaticMap is a decoder that maps values according to a static map
 type StaticMap struct{}
 
 // Decode maps values according to a static map

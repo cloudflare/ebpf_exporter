@@ -28,7 +28,7 @@ func (m *walkerMonitor) Resolve(id int) string {
 		return existing
 	}
 
-	// Refresh mapping to see if we a new cgroup appeared since last time
+	// Refresh mapping to see if a new cgroup appeared since last time
 	if mapping, err := walk(m.path); err != nil {
 		log.Printf("Error refreshing mapping: %v", err)
 	} else {

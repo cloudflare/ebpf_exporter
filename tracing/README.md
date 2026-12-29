@@ -48,7 +48,7 @@ tracing:
         - ...
 ```
 
-Here's how you configure a ringbuf in en eBPF program:
+Here's how you configure a ringbuf in an eBPF program:
 
 ```c
 struct {
@@ -63,7 +63,7 @@ To submit a span:
 struct exec_span_t *span;
 
 span = bpf_ringbuf_reserve(&exec_spans, sizeof(struct exec_span_t), 0);
-if (!submit) {
+if (!span) {
     return 0;
 }
 

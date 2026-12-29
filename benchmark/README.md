@@ -62,11 +62,11 @@ Probe with a complex map increment attached:
 | fentry complex     |   220 |            103 |              88% |
 | kprobe complex     |   346 |            229 |             196% |
 
-Big slowdown in terms of % for complex case may sounds like terrible,
+Big slowdown in terms of % for complex case may sound terrible,
 but you have to remember that we're using a fast `getpid()` syscall.
 
 The main number to look at above is overhead in nanoseconds, because that's
-what you're going to pay no matter how fast or frequent function you're
+what you're going to pay no matter how fast or frequent the function you're
 probing is. 200-300ns overhead for the complex case of `getpid` is a lot, but
 for tracing operations like disk access it's nothing compared to baseline.
 

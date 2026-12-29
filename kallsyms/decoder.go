@@ -78,7 +78,7 @@ func (d *Decoder) refreshMapping() error {
 	return nil
 }
 
-// findFirstBeforePtrLocked finds the the first addr that precedes the given pointer
+// findFirstBeforePtrLocked finds the first addr that precedes the given pointer
 func (d *Decoder) findFirstBeforePtrLocked(ptr uintptr) Addr {
 	start := 0
 	end := len(d.addrs) - 1

@@ -18,7 +18,7 @@ func SetupTracing() (trace.SpanProcessor, error) {
 	return tracing.NewProcessor()
 }
 
-// defaultEnv sets the default value for an env variable it is not explicitly set
+// defaultEnv sets the default value for an env variable if it is not explicitly set
 func defaultEnv(key, value string) {
 	if os.Getenv(key) == "" {
 		os.Setenv(key, value)
