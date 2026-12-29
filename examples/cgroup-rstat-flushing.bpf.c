@@ -201,7 +201,7 @@ static __always_inline u64 get_timestamp_map_key(void *map, void *key)
     ts_val = bpf_map_lookup_elem(map, key);
     if (!ts_val) {
         /* Can happen due to reload on a live system, where tracepoints using
-         * get_timestamp() gets activiated before those creating timestamps via
+         * get_timestamp() gets activated before those creating timestamps via
          * record_timestamp */
         record_map_errors(-ENODATA);
         return 0;
@@ -230,8 +230,8 @@ static __always_inline u64 get_timestamp(void *map)
  * obtaining the lock).  This "contended" label is key in analyzing locking
  * issues.
  *
- * Kernel can yield the rstat lock when walking individial CPU stats.  This
- * leads to "interresting" concurrency issues.  Thus, having a label "yield"
+ * Kernel can yield the rstat lock when walking individual CPU stats.  This
+ * leads to "interesting" concurrency issues.  Thus, having a label "yield"
  * can help diagnose.
  */
 struct {

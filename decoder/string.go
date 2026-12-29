@@ -12,7 +12,7 @@ func (s *String) Decode(in []byte, _ config.Decoder) ([]byte, error) {
 	return in[0:clen(in)], nil
 }
 
-// clen returns position of the fist null byte in a byte slice or byte slice
+// clen returns position of the first null byte in a byte slice or byte slice
 // length if there is no null byte in the slice
 func clen(n []byte) int {
 	for i := range n {

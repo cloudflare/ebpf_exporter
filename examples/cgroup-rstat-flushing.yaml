@@ -8,7 +8,7 @@ metrics:
           decoders:
             - name: uint
     - name: cgroup_rstat_locked_total
-      help: Times rstat lock was obtainted with state for cgroup level, contended and yield
+      help: Times rstat lock was obtained with state for cgroup level, contended and yield
       labels:
         - name: contended
           size: 1

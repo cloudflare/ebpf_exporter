@@ -36,7 +36,7 @@ var percpuMapTypes = map[libbpfgo.MapType]struct{}{
 	libbpfgo.MapTypeLRUPerCPUHash: {},
 }
 
-// Exporter is a ebpf_exporter instance implementing prometheus.Collector
+// Exporter is an ebpf_exporter instance implementing prometheus.Collector
 type Exporter struct {
 	configs []config.Config
 	modules map[string]*libbpfgo.Module
@@ -97,7 +97,7 @@ func New(configs []config.Config, cacheSize, skipCacheSize int, tracingProvider 
 	)
 
 	decoderErrorCount := prometheus.NewCounterVec(
-		prometheus.CounterOpts{Namespace: prometheusNamespace, Name: "decoder_errors_total", Help: "How many times has decoders encountered errors"},
+		prometheus.CounterOpts{Namespace: prometheusNamespace, Name: "decoder_errors_total", Help: "How many times have decoders encountered errors"},
 		[]string{"config"},
 	)
 

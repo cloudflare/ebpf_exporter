@@ -118,7 +118,7 @@ func (s *Set) DecodeLabelsForMetrics(in []byte, name string, labels []config.Lab
 		return cached, nil
 	}
 
-	// Also check the skip cache if the input would have return ErrSkipLabelSet
+	// Also check the skip cache if the input would have returned ErrSkipLabelSet
 	// and return the error early.
 	if s.skipCache != nil {
 		if _, ok := s.skipCache.Get(skipKey{name, string(in)}); ok {

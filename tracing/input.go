@@ -16,7 +16,7 @@ func HandleInput(input <-chan []byte, provider Provider, decoders *decoder.Set, 
 		if err != nil {
 			if !errors.Is(err, decoder.ErrSkipLabelSet) {
 				errorCounter.Inc()
-				log.Printf("Error handing raw span bytes: %v", err)
+				log.Printf("Error handling raw span bytes: %v", err)
 			}
 
 			continue

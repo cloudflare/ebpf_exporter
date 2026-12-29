@@ -154,7 +154,7 @@ Only the following two capabilities are necessary for normal operation:
 * `CAP_PERFMON`: required to attach bpf programs to kprobes and tracepoints
 
 If you are using `systemd`, you can use the following configuration to run
-as on otherwise unprivileged dynamic user with the needed capabilities:
+as an otherwise unprivileged dynamic user with the needed capabilities:
 
 ```ini
 DynamicUser=true
@@ -163,9 +163,9 @@ CapabilityBoundingSet=CAP_BPF CAP_PERFMON
 ```
 
 Prior to Linux v5.8 there was no dedicated `CAP_BPF` and `CAP_PERFMON`,
-but you can use `CAP_SYS_ADMIN` instead of your kernel is older.
+but you can use `CAP_SYS_ADMIN` instead if your kernel is older.
 
-If you pass `--capabilities.keep=none` flag to `ebpf_expoter`, then it drops
+If you pass `--capabilities.keep=none` flag to `ebpf_exporter`, then it drops
 all capabilities after attaching the probes, leaving it fully unprivileged.
 
 The following additional capabilities might be needed:
@@ -193,7 +193,7 @@ Execution of eBPF programs requires kernel data types normally available
 in `/sys/kernel/btf/vmlinux`, which is created during kernel build process.
 However, on some older kernel configurations, this file might not be available.
 If that's the case, an external BTF file can be supplied with `--btf.path`.
-An archive of BTFs for all some older distros and kernel versions can be
+An archive of BTFs for some older distros and kernel versions can be
 found [here](https://github.com/aquasecurity/btfhub-archive).
 
 ## Supported scenarios
@@ -392,7 +392,7 @@ You can nicely plot this with Grafana:
 
 ## Configuration concepts
 
-The following concepts exists within `ebpf_exporter`.
+The following concepts exist within `ebpf_exporter`.
 
 ### Configs
 
@@ -501,7 +501,7 @@ For `exp2` and `linear` histograms, if `bucket_max + 1` contains a non-zero
 value, it will be used as the `sum` key in histogram, providing additional
 information and allowing richer metrics.
 
-For `fixed` histograms, if `buckets_keys[len(bucket_keys) - 1 ] + 1` contains
+For `fixed` histograms, if `bucket_keys[len(bucket_keys) - 1 ] + 1` contains
 a non-zero value, it will be used as the `sum` key.
 
 ### Labels
@@ -549,8 +549,8 @@ include it in the label size:
 
 Decoders take a byte slice input of requested length and transform it into
 a byte slice representing a string. That byte slice can either be consumed
-by another decoder (for example `string` -> `regexp`) or or used as the final
-label value exporter to Prometheus.
+by another decoder (for example `string` -> `regexp`) or used as the final
+label value exported to Prometheus.
 
 Below are decoders we have built in.
 
@@ -579,7 +579,7 @@ name like `eth0`.
 
 #### `dname`
 
-Dname decoder read DNS qname from string in wire format, then decode
+Dname decoder reads DNS qname from string in wire format, then decodes
 it into '.' notation format. Could be used after `string` decoder.
 E.g.: `\x07example\03com\x00` will become `example.com`. This decoder
 could be used after `string` decode, like the following example:
@@ -594,7 +594,7 @@ could be used after `string` decode, like the following example:
 #### `errno`
 
 Errno decoder converts `errno` number into a string representation like
-`EPIPE`. It is normally paired with a `unit` decoder as the first step.
+`EPIPE`. It is normally paired with a `uint` decoder as the first step.
 
 ### `hex`
 
@@ -602,7 +602,7 @@ Hex decoder turns bytes into their hex representation.
 
 #### `inet_ip`
 
-Network IP decoded can turn byte encoded IPv4 and IPv6 addresses
+Network IP decoder can turn byte encoded IPv4 and IPv6 addresses
 that kernel operates on into human readable form like `1.1.1.1`.
 
 #### `ksym`
@@ -625,10 +625,10 @@ into human readable vendor names like `Intel Corporation`.
 
 ### `pci_device`
 
-With `pci_vendor` decoder you can transform PCI vendor IDs like 0x80861000
+With `pci_device` decoder you can transform PCI device IDs like 0x80861000
 into human readable names like `82542 Gigabit Ethernet Controller (Fiber)`.
 
-Note that the you need to concatenate vendor and device id together for this.
+Note that you need to concatenate vendor and device id together for this.
 
 ### `pci_class`
 
@@ -643,7 +643,7 @@ into the subclass name like `Ethernet controller`.
 #### `regexp`
 
 Regexp decoder takes list of strings from `regexp` configuration key
-of the decoder and ties to use each as a pattern in `golang.org/pkg/regexp`:
+of the decoder and tries to use each as a pattern in `golang.org/pkg/regexp`:
 
 * https://golang.org/pkg/regexp
 
@@ -673,7 +673,7 @@ An example to match `1` to `read` and `2` to `write`:
 ```yaml
 - name: operation
   decoders:
-    - name:static_map
+    - name: static_map
       static_map:
         1: read
         2: write
@@ -685,7 +685,7 @@ and the below example will decode `3` to `3`:
 ```yaml
 - name: operation
   decoders:
-    - name:static_map
+    - name: static_map
       allow_unknown: true
       static_map:
         1: read
@@ -810,8 +810,8 @@ ebpf_exporter_enabled_configs{name="cachestat"} 1
 This gauge reports information available for every ebpf program:
 
 ```
-# HELP ebpf_exporter_ebpf_programs Info about ebpf programs
-# TYPE ebpf_exporter_ebpf_programs gauge
+# HELP ebpf_exporter_ebpf_program_info Info about ebpf programs
+# TYPE ebpf_exporter_ebpf_program_info gauge
 ebpf_exporter_ebpf_program_info{config="cachestat",id="545",program="add_to_page_cache_lru",tag="6c007da3187b5b32"} 1
 ebpf_exporter_ebpf_program_info{config="cachestat",id="546",program="mark_page_accessed",tag="6c007da3187b5b32"} 1
 ebpf_exporter_ebpf_program_info{config="cachestat",id="547",program="folio_account_dirtied",tag="6c007da3187b5b32"} 1
@@ -885,7 +885,7 @@ to get more information about the program.
 This counter reports the number of times labels failed to be decoded by config.
 
 ```
-# HELP ebpf_exporter_decoder_errors_total How many times has decoders encountered errors
+# HELP ebpf_exporter_decoder_errors_total How many times have decoders encountered errors
 # TYPE ebpf_exporter_decoder_errors_total counter
 ebpf_exporter_decoder_errors_total{config="kstack"} 0
 ebpf_exporter_decoder_errors_total{config="sock-trace"} 4
